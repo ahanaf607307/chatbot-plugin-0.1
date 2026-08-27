@@ -24,6 +24,28 @@ function yourchat_ai_get_gemini_model() {
 }
 
 /**
+ * Handle Admin Save of Gemini API Key and Model on admin_init (Before Headers are Sent)
+ */
+function yourchat_ai_handle_save_connect_model() {
+    if (isset($_POST['yourchat_save_ai_model']) && check_admin_referer('yourchat_connect_model_action', 'yourchat_connect_model_nonce')) {
+        if (!current_user_can('manage_options')) {
+            wp_die(__('Unauthorized access.', 'yourchat-ai-assistant'));
+        }
+
+        $key = sanitize_text_field($_POST['ai_chatbot_gemini_api_key'] ?? '');
+        $model = sanitize_text_field($_POST['ai_chatbot_gemini_model'] ?? 'gemini-3.6-flash');
+
+        update_option('ai_chatbot_gemini_api_key', $key);
+        update_option('ai_chatbot_gemini_key', $key);
+        update_option('ai_chatbot_gemini_model', $model);
+
+        wp_redirect(admin_url('admin.php?page=ai-chatbot-connect-model&message=saved'));
+        exit;
+    }
+}
+add_action('admin_init', 'yourchat_ai_handle_save_connect_model');
+
+/**
  * Build System Grounding Prompt with live WordPress catalog products
  */
 function yourchat_ai_build_system_prompt($products, $bot_name = 'YourChat Concierge') {

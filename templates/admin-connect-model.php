@@ -1,23 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-// Handle Save Action if posted directly
-if (isset($_POST['yourchat_save_ai_model']) && check_admin_referer('yourchat_connect_model_action', 'yourchat_connect_model_nonce')) {
-    if (!current_user_can('manage_options')) {
-        wp_die(__('Unauthorized access.', 'yourchat-ai-assistant'));
-    }
-
-    $key = sanitize_text_field($_POST['ai_chatbot_gemini_api_key'] ?? '');
-    $model = sanitize_text_field($_POST['ai_chatbot_gemini_model'] ?? 'gemini-3.6-flash');
-
-    update_option('ai_chatbot_gemini_api_key', $key);
-    update_option('ai_chatbot_gemini_key', $key);
-    update_option('ai_chatbot_gemini_model', $model);
-
-    wp_redirect(admin_url('admin.php?page=ai-chatbot-connect-model&message=saved'));
-    exit;
-}
-
 $gemini_key   = yourchat_ai_get_gemini_api_key();
 $gemini_model = yourchat_ai_get_gemini_model();
 $has_key      = !empty($gemini_key);
