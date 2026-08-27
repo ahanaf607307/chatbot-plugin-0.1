@@ -1,0 +1,258 @@
+<?php
+/**
+ * Plugin Name: YourChat AI Assistant & Product Knowledge
+ * Plugin URI: https://github.com/ahanaf607307/chatbot-plugin-0.1
+ * Description: Standalone Native WordPress AI Shopping & Customer Support Concierge powered by Google Gemini AI (Gemini 3.6 Flash / 3.7 Flash) with real-time product knowledge (RAG). Zero external Node.js backend required.
+ * Version: 2.4.0
+ * Author: Ahanaf Mubasshir
+ * Author URI: https://github.com/ahanaf607307
+ * Text Domain: yourchat-ai-assistant
+ * License: GPL-2.0+
+ * Update URI: false
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+define('YOURCHAT_AI_VERSION', '2.4.0');
+define('YOURCHAT_AI_DIR', plugin_dir_path(__FILE__));
+define('YOURCHAT_AI_URL', plugin_dir_url(__FILE__));
+
+// Include submodules
+require_once YOURCHAT_AI_DIR . 'includes/cpt-products.php';
+require_once YOURCHAT_AI_DIR . 'includes/admin-products.php';
+require_once YOURCHAT_AI_DIR . 'includes/chatbot-api.php';
+require_once YOURCHAT_AI_DIR . 'includes/gemini-service.php';
+
+class YourChatAIPlugin {
+    private static $instance = null;
+
+    public static function get_instance() {
+        if (self::$instance === null) {
+            self::$instance = new self();
+        }
+        return self::$instance;
+    }
+
+    private function __construct() {
+        register_activation_hook(__FILE__, array($this, 'activate'));
+
+        add_action('wp_enqueue_scripts', array($this, 'enqueue_assets'));
+        add_action('wp_footer', array($this, 'render_chat_widget'));
+
+        add_shortcode('ai_chat_widget', array($this, 'shortcode_chat_widget'));
+        add_shortcode('ai_store_products', array($this, 'shortcode_store_products'));
+
+        add_action('admin_menu', array($this, 'register_admin_menu'));
+        add_action('admin_init', array($this, 'register_settings'));
+    }
+
+    public function activate() {
+        yourchat_ai_register_cpt();
+        flush_rewrite_rules();
+        yourchat_ai_seed_sample_products();
+    }
+
+    public function enqueue_assets() {
+        wp_enqueue_style('yourchat-ai-fonts', 'https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap', array(), null);
+        wp_enqueue_style('yourchat-ai-style', YOURCHAT_AI_URL . 'assets/chatbot.css', array(), YOURCHAT_AI_VERSION);
+        wp_enqueue_script('yourchat-ai-script', YOURCHAT_AI_URL . 'assets/chatbot.js', array(), YOURCHAT_AI_VERSION, true);
+
+        $backend_url = get_option('ai_chatbot_backend_url', 'http://localhost:5005');
+        $bot_name = get_option('ai_chatbot_bot_name', 'Nova AI Assistant');
+        $welcome_msg = get_option('ai_chatbot_welcome_message', 'Hello! 👋 How can I help you discover products or answer questions today?');
+        $theme_color = get_option('ai_chatbot_theme_color', '#6366f1');
+        $suggestions = get_option('ai_chatbot_suggestions', "What are your top laptops?\nShow me headphones under $400\nDo you have 4K webcams in stock?\nWhat is your return policy?");
+
+        $suggestion_array = array_filter(array_map('trim', explode("\n", $suggestions)));
+
+        wp_localize_script('yourchat-ai-script', 'aiChatbotConfig', array(
+            'backendUrl' => esc_url_raw($backend_url),
+            'wpRestUrl'  => esc_url_raw(rest_url('yourchat-ai/v1')),
+            'nonce'      => wp_create_nonce('wp_rest'),
+            'botName'    => esc_html($bot_name),
+            'welcomeMsg' => esc_html($welcome_msg),
+            'themeColor' => esc_attr($theme_color),
+            'suggestions'=> array_values($suggestion_array)
+        ));
+    }
+
+    public function render_chat_widget() {
+        if (is_admin()) return;
+        include YOURCHAT_AI_DIR . 'templates/chat-widget.php';
+    }
+
+    public function shortcode_chat_widget($atts) {
+        ob_start();
+        include YOURCHAT_AI_DIR . 'templates/chat-widget.php';
+        return ob_get_clean();
+    }
+
+    public function shortcode_store_products($atts) {
+        $atts = shortcode_atts(array(
+            'limit' => 6,
+            'category' => ''
+        ), $atts);
+
+        $args = array(
+            'post_type' => 'ai_product',
+            'posts_per_page' => intval($atts['limit']),
+            'post_status' => 'publish'
+        );
+
+        $query = new WP_Query($args);
+        ob_start();
+
+        if ($query->have_posts()) {
+            echo '<div class="ai-products-grid">';
+            while ($query->have_posts()) {
+                $query->the_post();
+                $price = get_post_meta(get_the_ID(), '_ai_product_price', true);
+                $category = get_post_meta(get_the_ID(), '_ai_product_category', true);
+                $specs = get_post_meta(get_the_ID(), '_ai_product_specs', true);
+                $stock = get_post_meta(get_the_ID(), '_ai_product_stock', true) !== '0';
+                $image_url = get_post_meta(get_the_ID(), '_ai_product_image', true);
+                if (empty($image_url) && has_post_thumbnail()) {
+                    $image_url = get_the_post_thumbnail_url(get_the_ID(), 'medium');
+                }
+                ?>
+                <div class="ai-product-card" data-product-id="<?php the_ID(); ?>">
+                    <div class="ai-product-img-wrap">
+                        <a href="<?php echo esc_url(get_permalink()); ?>">
+                            <?php if (!empty($image_url)): ?>
+                                <img src="<?php echo esc_url($image_url); ?>" alt="<?php the_title_attribute(); ?>">
+                            <?php else: ?>
+                                <div class="ai-product-placeholder">📦</div>
+                            <?php endif; ?>
+                        </a>
+                        <span class="ai-product-stock-badge <?php echo $stock ? 'in-stock' : 'out-of-stock'; ?>">
+                            <?php echo $stock ? 'In Stock' : 'Out of Stock'; ?>
+                        </span>
+                    </div>
+                    <div class="ai-product-content">
+                        <?php 
+                        $rating = get_post_meta(get_the_ID(), '_ai_product_rating', true) ?: '5.0';
+                        $reviews_count = get_post_meta(get_the_ID(), '_ai_product_reviews_count', true) ?: 2;
+                        ?>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <span class="ai-product-category"><?php echo esc_html($category ?: 'Gadget'); ?></span>
+                            <a href="<?php echo esc_url(get_permalink() . '#reviews-section'); ?>" class="card-star-badge" style="text-decoration:none;">
+                                ★ <?php echo esc_html($rating); ?> <span style="opacity:0.6; font-size:10px;">(<?php echo esc_html($reviews_count); ?>)</span>
+                            </a>
+                        </div>
+                        <h3 class="ai-product-title">
+                            <a href="<?php echo esc_url(get_permalink()); ?>" style="color:inherit; text-decoration:none;">
+                                <?php the_title(); ?>
+                            </a>
+                        </h3>
+                        <p class="ai-product-desc"><?php echo wp_trim_words(get_the_excerpt() ?: get_the_content(), 15); ?></p>
+                        <?php if (!empty($specs)): ?>
+                            <div class="ai-product-specs-chip"><?php echo esc_html(wp_trim_words($specs, 8)); ?></div>
+                        <?php endif; ?>
+                        <div class="ai-product-footer">
+                            <span class="ai-product-price"><?php echo esc_html($price ?: '$0.00'); ?></span>
+                            <div class="ai-card-actions">
+                                <button type="button" class="ai-add-cart-btn" onclick="if(window.yourchatAddToCart) { window.yourchatAddToCart({ title: '<?php echo esc_js(get_the_title()); ?>', price: '<?php echo esc_js($price ?: '$0.00'); ?>', image: '<?php echo esc_js($image_url); ?>', category: '<?php echo esc_js($category ?: 'Gear'); ?>' }); }">
+                                    🛒 Add to Bag
+                                </button>
+                                <a href="<?php echo esc_url(get_permalink()); ?>" class="ai-ask-btn" style="text-decoration:none;">
+                                    Details
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php
+            }
+            echo '</div>';
+            wp_reset_postdata();
+        } else {
+            echo '<p class="ai-no-products">No products found. Add products in the WordPress Admin under AI Products!</p>';
+        }
+
+        return ob_get_clean();
+    }
+
+    public function register_admin_menu() {
+        add_menu_page(
+            __('AI Store & Bot', 'yourchat-ai-assistant'),
+            __('AI Store & Bot', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-dashboard',
+            'yourchat_ai_render_admin_dashboard',
+            'dashicons-format-chat',
+            30
+        );
+
+        add_submenu_page(
+            'ai-chatbot-dashboard',
+            __('Manage Products (AI Knowledge)', 'yourchat-ai-assistant'),
+            __('Manage Products', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-dashboard',
+            'yourchat_ai_render_admin_dashboard'
+        );
+
+        add_submenu_page(
+            'ai-chatbot-dashboard',
+            __('Add New Product', 'yourchat-ai-assistant'),
+            __('Add Product', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-add-product',
+            'yourchat_ai_render_add_product_page'
+        );
+
+        add_submenu_page(
+            'ai-chatbot-dashboard',
+            __('Connect AI Model (Gemini API)', 'yourchat-ai-assistant'),
+            __('🔗 Connect AI Model', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-connect-model',
+            array($this, 'render_connect_model_page')
+        );
+
+        add_submenu_page(
+            'ai-chatbot-dashboard',
+            __('Chatbot Settings', 'yourchat-ai-assistant'),
+            __('Settings', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-settings',
+            array($this, 'render_settings_page')
+        );
+
+        add_submenu_page(
+            'ai-chatbot-dashboard',
+            __('Documentation & Integration Guide', 'yourchat-ai-assistant'),
+            __('📚 Integration Docs', 'yourchat-ai-assistant'),
+            'manage_options',
+            'ai-chatbot-docs',
+            array($this, 'render_docs_page')
+        );
+    }
+
+    public function register_settings() {
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_api_key');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_key');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_model');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_bot_name');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_welcome_message');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_theme_color');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_suggestions');
+    }
+
+    public function render_connect_model_page() {
+        include YOURCHAT_AI_DIR . 'templates/admin-connect-model.php';
+    }
+
+    public function render_settings_page() {
+        include YOURCHAT_AI_DIR . 'templates/admin-settings.php';
+    }
+
+    public function render_docs_page() {
+        include YOURCHAT_AI_DIR . 'templates/admin-docs.php';
+    }
+}
+
+// Initialize Plugin
+add_action('plugins_loaded', array('YourChatAIPlugin', 'get_instance'));
