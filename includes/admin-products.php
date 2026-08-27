@@ -98,17 +98,14 @@ function yourchat_ai_render_admin_dashboard() {
                 <p class="description"><?php _e('Products added or edited here are immediately provided as live ground truth for Google Gemini AI in pure WordPress PHP.', 'yourchat-ai-assistant'); ?></p>
             </div>
             <div class="ai-admin-actions">
-                <a href="<?php echo admin_url('admin.php?page=ai-chatbot-connect-model'); ?>" class="button button-primary button-hero" style="background:#4338ca; border-color:#3730a3;">
-                    🔗 <?php _e('Connect AI Model', 'yourchat-ai-assistant'); ?>
-                </a>
                 <a href="<?php echo admin_url('admin.php?page=ai-chatbot-add-product'); ?>" class="button button-primary button-hero">
                     ➕ <?php _e('Add Product', 'yourchat-ai-assistant'); ?>
                 </a>
+                <a href="<?php echo admin_url('admin.php?page=ai-chatbot-settings'); ?>" class="button button-primary button-hero" style="background:#4338ca; border-color:#3730a3;">
+                    ⚙️ <?php _e('AI Settings & Model', 'yourchat-ai-assistant'); ?>
+                </a>
                 <a href="<?php echo admin_url('admin.php?page=ai-chatbot-docs'); ?>" class="button button-secondary button-hero">
                     📚 <?php _e('Integration Docs', 'yourchat-ai-assistant'); ?>
-                </a>
-                <a href="<?php echo admin_url('admin.php?page=ai-chatbot-settings'); ?>" class="button button-secondary button-hero">
-                    ⚙️ <?php _e('Settings', 'yourchat-ai-assistant'); ?>
                 </a>
             </div>
         </div>

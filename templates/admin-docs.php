@@ -15,8 +15,8 @@ $rest_api_url = rest_url('yourchat-ai/v1');
             <p class="description" style="font-size:14px;"><?php _e('Comprehensive developer instructions for integrating this AI Concierge across WordPress themes, WooCommerce stores, external platforms, and static websites with zero database.', 'yourchat-ai-assistant'); ?></p>
         </div>
         <div style="display:flex; gap:10px;">
-            <a href="<?php echo admin_url('admin.php?page=ai-chatbot-connect-model'); ?>" class="button button-primary button-hero" style="background:#4338ca; border-color:#3730a3;">
-                🔗 <?php _e('Connect AI Model', 'yourchat-ai-assistant'); ?>
+            <a href="<?php echo admin_url('admin.php?page=ai-chatbot-settings'); ?>" class="button button-primary button-hero" style="background:#4338ca; border-color:#3730a3;">
+                ⚙️ <?php _e('AI Settings & Model', 'yourchat-ai-assistant'); ?>
             </a>
             <a href="<?php echo admin_url('admin.php?page=ai-chatbot-dashboard'); ?>" class="button button-secondary button-hero">
                 📦 <?php _e('AI Inventory', 'yourchat-ai-assistant'); ?>
@@ -47,8 +47,8 @@ $rest_api_url = rest_url('yourchat-ai/v1');
                     Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" style="font-weight:700; color:#2563eb;">Google AI Studio (aistudio.google.com) ↗</a> and generate an API key.
                 </li>
                 <li>
-                    <strong>Connect the Model:</strong>
-                    Go to <strong>AI Store & Bot ➔ 🔗 Connect AI Model</strong>, paste your API Key, select your model (<code>Gemini 3.6 Flash</code>), and click <em>"Save & Connect Model"</em>.
+                    <strong>Configure Model & System Prompt:</strong>
+                    Go to <strong>AI Store & Bot ➔ ⚙️ Chatbot Settings</strong>, paste your API Key, select your model (<code>Gemini 3.6 Flash</code>), customize your System Prompt, and click <em>"Save All Settings & System Prompt"</em>.
                 </li>
                 <li>
                     <strong>Add Products / Knowledge:</strong>

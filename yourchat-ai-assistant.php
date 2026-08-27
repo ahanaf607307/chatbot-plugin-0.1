@@ -205,17 +205,8 @@ class YourChatAIPlugin {
 
         add_submenu_page(
             'ai-chatbot-dashboard',
-            __('Connect AI Model (Gemini API)', 'yourchat-ai-assistant'),
-            __('🔗 Connect AI Model', 'yourchat-ai-assistant'),
-            'manage_options',
-            'ai-chatbot-connect-model',
-            array($this, 'render_connect_model_page')
-        );
-
-        add_submenu_page(
-            'ai-chatbot-dashboard',
             __('Chatbot Settings', 'yourchat-ai-assistant'),
-            __('Settings', 'yourchat-ai-assistant'),
+            __('⚙️ Chatbot Settings', 'yourchat-ai-assistant'),
             'manage_options',
             'ai-chatbot-settings',
             array($this, 'render_settings_page')
@@ -235,14 +226,11 @@ class YourChatAIPlugin {
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_api_key');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_key');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_gemini_model');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_system_prompt');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_bot_name');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_welcome_message');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_theme_color');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_suggestions');
-    }
-
-    public function render_connect_model_page() {
-        include YOURCHAT_AI_DIR . 'templates/admin-connect-model.php';
     }
 
     public function render_settings_page() {
