@@ -178,15 +178,22 @@
             products.slice(0, 3).forEach(p => {
                 const card = document.createElement('div');
                 card.className = 'ai-chat-prod-card';
+                const isWc = (p.source === 'woocommerce') || config.isWooCommerce;
+                const linkUrl = p.permalink || '#';
+                
                 card.innerHTML = `
-                    ${p.imageUrl ? `<img src="${p.imageUrl}" class="ai-chat-prod-img" alt="${p.title}" />` : '<div class="ai-chat-prod-img" style="display:flex;align-items:center;justify-content:center;font-size:20px;">📦</div>'}
+                    <a href="${linkUrl}" style="text-decoration:none; display:flex; flex-shrink:0;">
+                        ${p.imageUrl ? `<img src="${p.imageUrl}" class="ai-chat-prod-img" alt="${p.title}" />` : '<div class="ai-chat-prod-img" style="display:flex;align-items:center;justify-content:center;font-size:20px;">📦</div>'}
+                    </a>
                     <div class="ai-chat-prod-info">
-                        <div class="ai-chat-prod-title" title="${p.title}">${p.title}</div>
-                        <div class="ai-chat-prod-price">${p.price || ''}</div>
+                        <a href="${linkUrl}" style="text-decoration:none; color:inherit;" class="ai-chat-prod-title-link">
+                            <div class="ai-chat-prod-title" title="${p.title}">${p.title}</div>
+                        </a>
+                        <div class="ai-chat-prod-price">${p.price || ''} ${isWc ? '<span class="ai-wc-micro-badge">WC</span>' : ''}</div>
                     </div>
                     <div class="ai-chat-prod-actions" style="display:flex;gap:5px;flex-shrink:0;">
-                        <button class="ai-chat-prod-btn ai-chat-cart-btn" type="button">🛒 Bag</button>
-                        <button class="ai-chat-prod-btn ai-chat-specs-btn" type="button">Specs</button>
+                        <button class="ai-chat-prod-btn ai-chat-cart-btn" type="button" title="${isWc ? 'Add to WooCommerce Cart' : 'Add to Bag'}">🛒 ${isWc ? 'Cart' : 'Bag'}</button>
+                        <button class="ai-chat-prod-btn ai-chat-specs-btn" type="button" title="View Specifications">Specs</button>
                     </div>
                 `;
 
@@ -194,7 +201,9 @@
                 if (cartBtn) {
                     cartBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        if (window.yourchatAddToCart) {
+                        if (window.yourchatHandleAddToCart) {
+                            window.yourchatHandleAddToCart(p, cartBtn);
+                        } else if (window.yourchatAddToCart) {
                             window.yourchatAddToCart({
                                 title: p.title,
                                 price: p.price,
@@ -209,7 +218,7 @@
                 if (specsBtn) {
                     specsBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        sendMessage(`Tell me technical specs of ${p.title}`);
+                        sendMessage(`Tell me technical specs and details for ${p.title}`);
                     });
                 }
 
@@ -232,6 +241,104 @@
             saveMessageHistory(role, text, products);
         }
     }
+
+    function showToastNotification(html) {
+        if (!messagesEl) return;
+        const toast = document.createElement('div');
+        toast.className = 'ai-chat-toast';
+        toast.innerHTML = html;
+        messagesEl.appendChild(toast);
+        scrollToBottom();
+        setTimeout(() => {
+            toast.classList.add('fade-out');
+            setTimeout(() => toast.remove(), 400);
+        }, 5000);
+    }
+
+    window.yourchatHandleAddToCart = async function(product, btnElement) {
+        const isWc = (product.source === 'woocommerce') || config.isWooCommerce;
+        const prodId = product.id || product.wpId;
+
+        if (btnElement) {
+            btnElement.disabled = true;
+            btnElement.dataset.origText = btnElement.innerHTML;
+            btnElement.innerHTML = '⏳ ...';
+        }
+
+        if (isWc && config.ajaxUrl && prodId) {
+            try {
+                const formData = new FormData();
+                formData.append('action', config.wcAddToCartAction || 'yourchat_ai_wc_add_to_cart');
+                formData.append('product_id', prodId);
+                formData.append('quantity', 1);
+
+                const res = await fetch(config.ajaxUrl, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    if (btnElement) {
+                        btnElement.innerHTML = '✅ Added!';
+                        setTimeout(() => {
+                            btnElement.innerHTML = '🛒 Cart';
+                            btnElement.disabled = false;
+                        }, 2000);
+                    }
+
+                    const cartLink = config.wcCartUrl ? `<a href="${config.wcCartUrl}" style="color:#dfba73; text-decoration:underline; font-weight:700; margin-left:6px;">View Cart ➔</a>` : '';
+                    showToastNotification(`🛒 <strong>${product.title || 'Product'}</strong> added to WooCommerce cart! ${cartLink}`);
+
+                    if (window.jQuery) {
+                        const $ = window.jQuery;
+                        $(document.body).trigger('added_to_cart', [data.data.fragments, data.data.cart_hash]);
+                        if (data.data && data.data.fragments) {
+                            $.each(data.data.fragments, function(key, value) {
+                                $(key).replaceWith(value);
+                            });
+                            $(document.body).trigger('wc_fragments_refreshed');
+                        }
+                    }
+
+                    if (window.yourchatAddToCart) {
+                        try { window.yourchatAddToCart(product, false); } catch(e){}
+                    }
+                    return;
+                } else {
+                    showToastNotification(`⚠️ ${data.data?.message || 'Could not add to cart.'}`);
+                    if (btnElement) {
+                        btnElement.innerHTML = '❌ Retry';
+                        btnElement.disabled = false;
+                    }
+                    return;
+                }
+            } catch (err) {
+                console.error('WooCommerce add to cart error:', err);
+            }
+        }
+
+        // Standalone CPT Fallback
+        if (window.yourchatAddToCart) {
+            window.yourchatAddToCart(product);
+            if (btnElement) {
+                btnElement.innerHTML = '✅ In Bag';
+                setTimeout(() => {
+                    btnElement.innerHTML = '🛒 Bag';
+                    btnElement.disabled = false;
+                }, 2000);
+            }
+        } else {
+            showToastNotification(`🛒 <strong>${product.title || 'Product'}</strong> added to selection!`);
+            if (btnElement) {
+                btnElement.innerHTML = '✅ Added';
+                setTimeout(() => {
+                    btnElement.innerHTML = '🛒 Bag';
+                    btnElement.disabled = false;
+                }, 2000);
+            }
+        }
+    };
 
     function showTypingIndicator() {
         const ind = document.createElement('div');

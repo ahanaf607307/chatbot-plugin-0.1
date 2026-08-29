@@ -742,3 +742,75 @@ body.ai-chat-open {
         font-size: 11px;
     }
 }
+
+/* ==========================================================================
+   WooCommerce Integration & Toast Badges
+   ========================================================================== */
+.ai-wc-micro-badge {
+    display: inline-block;
+    background: rgba(127, 84, 179, 0.25);
+    color: #c4b5fd;
+    border: 1px solid rgba(167, 139, 250, 0.4);
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 4px;
+    margin-left: 4px;
+    vertical-align: middle;
+    letter-spacing: 0.5px;
+}
+
+.ai-wc-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: linear-gradient(135deg, #7f54b3, #5b21b6);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 20px;
+    box-shadow: 0 2px 8px rgba(91, 33, 182, 0.4);
+    letter-spacing: 0.5px;
+    z-index: 2;
+}
+
+.ai-chat-prod-title-link:hover .ai-chat-prod-title {
+    color: var(--ai-gold);
+    text-decoration: underline;
+}
+
+.ai-chat-toast {
+    margin: 8px auto;
+    padding: 8px 14px;
+    background: #181822;
+    border: 1px solid rgba(223, 186, 115, 0.4);
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: var(--ai-text-main);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    animation: ai-toast-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    display: flex;
+    align-items: center;
+    max-width: 90%;
+    text-align: center;
+    justify-content: center;
+}
+
+.ai-chat-toast.fade-out {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: all 0.4s ease;
+}
+
+@keyframes ai-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+

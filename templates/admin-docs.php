@@ -27,11 +27,12 @@ $rest_api_url = rest_url('yourchat-ai/v1');
     <!-- Quick Navigation Pills -->
     <div class="ai-docs-nav-bar" style="display:flex; gap:10px; margin-bottom:30px; flex-wrap:wrap;">
         <a href="#section-quickstart" class="ai-doc-nav-pill">🚀 1. Quick Start</a>
-        <a href="#section-wp-themes" class="ai-doc-nav-pill">🎨 2. WordPress & Any Theme</a>
-        <a href="#section-shortcodes" class="ai-doc-nav-pill">🧩 3. Shortcodes & JS API</a>
-        <a href="#section-external" class="ai-doc-nav-pill">🌐 4. External & Headless Sites</a>
-        <a href="#section-static-json" class="ai-doc-nav-pill">📄 5. Static Sites (No Database)</a>
-        <a href="#section-rest-api" class="ai-doc-nav-pill">⚡ 6. REST API Reference</a>
+        <a href="#section-wp-themes" class="ai-doc-nav-pill">🎨 2. WordPress & Themes</a>
+        <a href="#section-woocommerce" class="ai-doc-nav-pill">🛒 3. WooCommerce Store</a>
+        <a href="#section-shortcodes" class="ai-doc-nav-pill">🧩 4. Shortcodes & JS API</a>
+        <a href="#section-external" class="ai-doc-nav-pill">🌐 5. External & Headless</a>
+        <a href="#section-static-json" class="ai-doc-nav-pill">📄 6. Static Sites (No Database)</a>
+        <a href="#section-rest-api" class="ai-doc-nav-pill">⚡ 7. REST API Reference</a>
     </div>
 
     <!-- SECTION 1: QUICK START -->
@@ -52,7 +53,7 @@ $rest_api_url = rest_url('yourchat-ai/v1');
                 </li>
                 <li>
                     <strong>Add Products / Knowledge:</strong>
-                    Go to <strong>AI Store & Bot ➔ Add Product</strong> to list your hardware or merchandise. The AI automatically ingests prices, specifications, and images in real-time.
+                    Go to <strong>AI Store & Bot ➔ Add Product</strong> or connect your existing <strong>WooCommerce</strong> store. The AI automatically ingests prices, specifications, and images in real-time.
                 </li>
             </ol>
         </div>
@@ -73,10 +74,30 @@ $rest_api_url = rest_url('yourchat-ai/v1');
         </div>
     </div>
 
-    <!-- SECTION 3: SHORTCODES & JAVASCRIPT API -->
+    <!-- SECTION 3: WOOCOMMERCE STORE INTEGRATION -->
+    <div class="ai-doc-section" id="section-woocommerce">
+        <div class="ai-doc-card">
+            <h2>🛒 3. WooCommerce Store Integration</h2>
+            <p><strong>YourChat AI Assistant</strong> features deep, native integration with WooCommerce with zero configuration required:</p>
+
+            <div class="ai-doc-alert info">
+                <strong>⚡ Auto-Detection:</strong> When WooCommerce is active on your site, the AI automatically switches to reading all published WooCommerce products, prices, stock statuses, currencies, and attributes.
+            </div>
+
+            <h3>Key WooCommerce Features:</h3>
+            <ul class="ai-doc-steps">
+                <li><strong>Real-Time RAG Grounding:</strong> The AI quotes live sale/regular prices with your store's native currency symbol (e.g. $, ৳, €, £) and knows if items are In Stock or Out of Stock.</li>
+                <li><strong>1-Click AJAX Add to Cart:</strong> Customers clicking "🛒 Cart" on chat recommendation cards automatically add products to their WooCommerce cart, updating the theme's header mini-cart fragments in real-time.</li>
+                <li><strong>AI Order Status Lookup:</strong> Customers can ask <em>"Where is my order #1042?"</em> or <em>"Order status for 1042"</em> and the AI will securely look up the order status (Processing, Completed, Shipped) and item summary from WooCommerce.</li>
+                <li><strong>Catalog Source Switcher:</strong> In <strong>Settings ➔ WooCommerce Integration</strong>, you can configure whether to use WooCommerce products, Standalone AI Products, or merge both.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- SECTION 4: SHORTCODES & JAVASCRIPT API -->
     <div class="ai-doc-section" id="section-shortcodes">
         <div class="ai-doc-card">
-            <h2>🧩 3. Shortcodes & JavaScript API Reference</h2>
+            <h2>🧩 4. Shortcodes & JavaScript API Reference</h2>
             <p>Use these shortcodes and JavaScript triggers anywhere across your WordPress templates and builder blocks:</p>
 
             <table class="wp-list-table widefat fixed striped">
@@ -119,10 +140,10 @@ $rest_api_url = rest_url('yourchat-ai/v1');
         </div>
     </div>
 
-    <!-- SECTION 4: EXTERNAL & HEADLESS WEBSITES -->
+    <!-- SECTION 5: EXTERNAL & HEADLESS WEBSITES -->
     <div class="ai-doc-section" id="section-external">
         <div class="ai-doc-card">
-            <h2>🌐 4. Integrating into External Websites (Headless / React / Shopify / Webflow)</h2>
+            <h2>🌐 5. Integrating into External Websites (Headless / React / Shopify / Webflow)</h2>
             <p>You can embed this chatbot into non-WordPress websites by connecting them to your WordPress site's REST API:</p>
 
             <h3>Option A: 1-Line Embed Script</h3>
@@ -145,10 +166,10 @@ $rest_api_url = rest_url('yourchat-ai/v1');
         </div>
     </div>
 
-    <!-- SECTION 5: STATIC SITES WITHOUT DATABASE -->
+    <!-- SECTION 6: STATIC SITES WITHOUT DATABASE -->
     <div class="ai-doc-section" id="section-static-json">
         <div class="ai-doc-card">
-            <h2>📄 5. Integrating into Static Websites with Zero Database (JSON RAG)</h2>
+            <h2>📄 6. Integrating into Static Websites with Zero Database (JSON RAG)</h2>
             <p>For purely static websites (HTML/CSS/JS, GitHub Pages, Netlify, Vercel) that possess <strong>no SQL database</strong>, you can use <strong>Static File Grounding (Client-Side RAG)</strong>.</p>
 
             <h3>How Static Knowledge Ingestion Works:</h3>
@@ -211,10 +232,10 @@ async function askStaticAI(userQuestion) {
         </div>
     </div>
 
-    <!-- SECTION 6: REST API REFERENCE -->
+    <!-- SECTION 7: REST API REFERENCE -->
     <div class="ai-doc-section" id="section-rest-api">
         <div class="ai-doc-card">
-            <h2>⚡ 6. REST API Endpoints & Developer Reference</h2>
+            <h2>⚡ 7. REST API Endpoints & Developer Reference</h2>
             <p>Your WordPress site exposes standard REST API endpoints accessible to any mobile app, headless frontend, or integration webhook:</p>
 
             <table class="wp-list-table widefat fixed striped">
@@ -239,7 +260,14 @@ async function askStaticAI(userQuestion) {
                         <td><span class="ai-badge-method get">GET</span></td>
                         <td><code>/wp-json/yourchat-ai/v1/products</code></td>
                         <td>
-                            Returns all active products with prices, specifications, categories, stock, and images in JSON.
+                            Returns all active products (WooCommerce or Standalone) with prices, specifications, categories, stock, and images in JSON.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><span class="ai-badge-method get">GET</span></td>
+                        <td><code>/wp-json/yourchat-ai/v1/order-status?order_id=123</code></td>
+                        <td>
+                            Returns real-time WooCommerce order status, ordered items list, total, and shipping tracking information.
                         </td>
                     </tr>
                     <tr>

@@ -78,8 +78,61 @@ $test_nonce    = wp_create_nonce('yourchat_test_key_nonce');
 
         <hr style="margin: 25px 0; border: 0; border-top: 1px solid #e2e8f0;" />
 
-        <!-- SECTION 2: SYSTEM PROMPT -->
-        <h2>🧠 2. <?php _e('Custom AI System Prompt (Persona & Instructions)', 'yourchat-ai-assistant'); ?></h2>
+        <!-- SECTION 2: WOOCOMMERCE & CATALOG SOURCE -->
+        <?php
+        $wc_active      = yourchat_ai_is_wc_active();
+        $product_source = yourchat_ai_get_product_source_setting();
+        $enable_orders  = get_option('ai_chatbot_enable_wc_orders', '1');
+        $wc_count       = $wc_active ? count(yourchat_ai_get_wc_products(-1)) : 0;
+        $cpt_count      = count(yourchat_ai_get_standalone_ai_products(-1));
+        ?>
+        <h2>🛒 2. <?php _e('WooCommerce Integration & Catalog Knowledge Source', 'yourchat-ai-assistant'); ?></h2>
+        <p class="description"><?php _e('Choose where the AI retrieves live product specifications, prices, stock statuses, and whether order tracking inquiry is enabled.', 'yourchat-ai-assistant'); ?></p>
+
+        <div style="background: <?php echo $wc_active ? '#f0fdf4' : '#f8fafc'; ?>; border: 1px solid <?php echo $wc_active ? '#86efac' : '#e2e8f0'; ?>; border-radius: 8px; padding: 14px 18px; margin: 15px 0 20px 0;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <?php if ($wc_active): ?>
+                        <strong style="color: #166534; font-size: 14px;">✅ <?php _e('WooCommerce Active & Connected', 'yourchat-ai-assistant'); ?></strong>
+                        <p style="margin: 3px 0 0 0; font-size: 12.5px; color: #15803d;">
+                            <?php printf(__('Found %d live WooCommerce store products. AI will quote real-time prices (%s), stock, and specs.', 'yourchat-ai-assistant'), $wc_count, function_exists('get_woocommerce_currency_symbol') ? html_entity_decode(get_woocommerce_currency_symbol()) : '$'); ?>
+                        </p>
+                    <?php else: ?>
+                        <strong style="color: #475569; font-size: 14px;">ℹ️ <?php _e('WooCommerce Not Detected (Standalone Mode)', 'yourchat-ai-assistant'); ?></strong>
+                        <p style="margin: 3px 0 0 0; font-size: 12.5px; color: #64748b;">
+                            <?php printf(__('The AI is currently powered by %d Standalone AI Products in WordPress. If you install/activate WooCommerce later, it will automatically connect.', 'yourchat-ai-assistant'), $cpt_count); ?>
+                        </p>
+                    <?php endif; ?>
+                </div>
+                <span class="badge" style="background: <?php echo $wc_active ? '#22c55e' : '#94a3b8'; ?>; color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 700; font-size: 11px;">
+                    <?php echo $wc_active ? 'WC INTEGRATED' : 'STANDALONE'; ?>
+                </span>
+            </div>
+        </div>
+
+        <div class="ai-form-row">
+            <label for="ai_chatbot_product_source"><strong><?php _e('Product Knowledge Data Source', 'yourchat-ai-assistant'); ?></strong></label>
+            <select id="ai_chatbot_product_source" name="ai_chatbot_product_source" style="max-width: 450px; padding: 8px 12px; font-size: 14px; border-radius: 6px;">
+                <option value="auto" <?php selected($product_source, 'auto'); ?>>⚡ Auto-Detect (WooCommerce if active, fallback to AI Products)</option>
+                <option value="woocommerce" <?php selected($product_source, 'woocommerce'); ?>>🛒 WooCommerce Products Only (<?php echo $wc_count; ?> items)</option>
+                <option value="ai_product" <?php selected($product_source, 'ai_product'); ?>>📦 Standalone AI Custom Products Only (<?php echo $cpt_count; ?> items)</option>
+                <option value="both" <?php selected($product_source, 'both'); ?>>🔀 Merge Both (WooCommerce + Standalone AI Products)</option>
+            </select>
+            <span class="desc"><?php _e('Select which catalog items are supplied to Google Gemini for real-time RAG grounding.', 'yourchat-ai-assistant'); ?></span>
+        </div>
+
+        <div class="ai-form-row" style="margin-top: 15px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" name="ai_chatbot_enable_wc_orders" value="1" <?php checked($enable_orders, '1'); ?> />
+                <strong><?php _e('Enable AI WooCommerce Order Status Inquiries', 'yourchat-ai-assistant'); ?></strong>
+            </label>
+            <span class="desc" style="margin-left: 24px;"><?php _e('Allows customers to ask "Where is my order #1234?" in chat and receive live shipping status, ordered items summary, and delivery info.', 'yourchat-ai-assistant'); ?></span>
+        </div>
+
+        <hr style="margin: 25px 0; border: 0; border-top: 1px solid #e2e8f0;" />
+
+        <!-- SECTION 3: SYSTEM PROMPT -->
+        <h2>🧠 3. <?php _e('Custom AI System Prompt (Persona & Instructions)', 'yourchat-ai-assistant'); ?></h2>
         <p class="description"><?php _e('Define the AI persona, behavioral rules, tone of voice, special store offers, return policies, or consultation instructions. Live store products (RAG) will be automatically appended to this prompt in real-time.', 'yourchat-ai-assistant'); ?></p>
 
         <div class="ai-form-row">
@@ -93,8 +146,8 @@ $test_nonce    = wp_create_nonce('yourchat_test_key_nonce');
 
         <hr style="margin: 25px 0; border: 0; border-top: 1px solid #e2e8f0;" />
 
-        <!-- SECTION 3: PERSONA & APPEARANCE -->
-        <h2>🎨 3. <?php _e('Concierge Presentation & Quick Suggestions', 'yourchat-ai-assistant'); ?></h2>
+        <!-- SECTION 4: PERSONA & APPEARANCE -->
+        <h2>🎨 4. <?php _e('Concierge Presentation & Quick Suggestions', 'yourchat-ai-assistant'); ?></h2>
 
         <div class="ai-form-grid">
             <div class="ai-form-row">

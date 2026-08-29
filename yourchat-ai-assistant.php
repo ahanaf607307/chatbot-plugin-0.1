@@ -22,6 +22,7 @@ define('YOURCHAT_AI_URL', plugin_dir_url(__FILE__));
 // Include submodules
 require_once YOURCHAT_AI_DIR . 'includes/cpt-products.php';
 require_once YOURCHAT_AI_DIR . 'includes/admin-products.php';
+require_once YOURCHAT_AI_DIR . 'includes/woocommerce-integration.php';
 require_once YOURCHAT_AI_DIR . 'includes/chatbot-api.php';
 require_once YOURCHAT_AI_DIR . 'includes/gemini-service.php';
 
@@ -57,7 +58,7 @@ class YourChatAIPlugin {
     public function enqueue_assets() {
         wp_enqueue_style('yourchat-ai-fonts', 'https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap', array(), null);
         wp_enqueue_style('yourchat-ai-style', YOURCHAT_AI_URL . 'assets/chatbot.css', array(), YOURCHAT_AI_VERSION);
-        wp_enqueue_script('yourchat-ai-script', YOURCHAT_AI_URL . 'assets/chatbot.js', array(), YOURCHAT_AI_VERSION, true);
+        wp_enqueue_script('yourchat-ai-script', YOURCHAT_AI_URL . 'assets/chatbot.js', array('jquery'), YOURCHAT_AI_VERSION, true);
 
         $backend_url = get_option('ai_chatbot_backend_url', 'http://localhost:5005');
         $bot_name = get_option('ai_chatbot_bot_name', 'Nova AI Assistant');
@@ -67,14 +68,24 @@ class YourChatAIPlugin {
 
         $suggestion_array = array_filter(array_map('trim', explode("\n", $suggestions)));
 
+        $wc_active = yourchat_ai_is_wc_active();
+        $cart_url     = $wc_active ? wc_get_cart_url() : '';
+        $checkout_url = $wc_active ? wc_get_checkout_url() : '';
+
         wp_localize_script('yourchat-ai-script', 'aiChatbotConfig', array(
-            'backendUrl' => esc_url_raw($backend_url),
-            'wpRestUrl'  => esc_url_raw(rest_url('yourchat-ai/v1')),
-            'nonce'      => wp_create_nonce('wp_rest'),
-            'botName'    => esc_html($bot_name),
-            'welcomeMsg' => esc_html($welcome_msg),
-            'themeColor' => esc_attr($theme_color),
-            'suggestions'=> array_values($suggestion_array)
+            'backendUrl'    => esc_url_raw($backend_url),
+            'wpRestUrl'     => esc_url_raw(rest_url('yourchat-ai/v1')),
+            'ajaxUrl'       => esc_url_raw(admin_url('admin-ajax.php')),
+            'nonce'         => wp_create_nonce('wp_rest'),
+            'botName'       => esc_html($bot_name),
+            'welcomeMsg'    => esc_html($welcome_msg),
+            'themeColor'    => esc_attr($theme_color),
+            'suggestions'   => array_values($suggestion_array),
+            'isWooCommerce' => $wc_active,
+            'wcCartUrl'     => esc_url_raw($cart_url),
+            'wcCheckoutUrl' => esc_url_raw($checkout_url),
+            'wcAddToCartAction' => 'yourchat_ai_wc_add_to_cart',
+            'productSource' => yourchat_ai_get_product_source_setting()
         ));
     }
 
@@ -95,33 +106,39 @@ class YourChatAIPlugin {
             'category' => ''
         ), $atts);
 
-        $args = array(
-            'post_type' => 'ai_product',
-            'posts_per_page' => intval($atts['limit']),
-            'post_status' => 'publish'
-        );
+        $limit = intval($atts['limit']);
+        $products = yourchat_ai_get_unified_catalog($limit);
 
-        $query = new WP_Query($args);
+        if (!empty($atts['category'])) {
+            $cat_filter = strtolower(trim($atts['category']));
+            $products = array_filter($products, function($p) use ($cat_filter) {
+                return strpos(strtolower($p['category'] ?? ''), $cat_filter) !== false;
+            });
+        }
+
         ob_start();
 
-        if ($query->have_posts()) {
+        if (!empty($products)) {
             echo '<div class="ai-products-grid">';
-            while ($query->have_posts()) {
-                $query->the_post();
-                $price = get_post_meta(get_the_ID(), '_ai_product_price', true);
-                $category = get_post_meta(get_the_ID(), '_ai_product_category', true);
-                $specs = get_post_meta(get_the_ID(), '_ai_product_specs', true);
-                $stock = get_post_meta(get_the_ID(), '_ai_product_stock', true) !== '0';
-                $image_url = get_post_meta(get_the_ID(), '_ai_product_image', true);
-                if (empty($image_url) && has_post_thumbnail()) {
-                    $image_url = get_the_post_thumbnail_url(get_the_ID(), 'medium');
-                }
+            foreach ($products as $p) {
+                $pid        = $p['id'] ?? $p['wpId'];
+                $price      = $p['price'] ?? '$0.00';
+                $category   = $p['category'] ?? 'General';
+                $specs      = $p['specs'] ?? '';
+                $stock      = !empty($p['inStock']);
+                $image_url  = $p['imageUrl'] ?? $p['image'] ?? '';
+                $permalink  = $p['permalink'] ?? '#';
+                $title      = $p['title'] ?? 'Product';
+                $desc       = $p['description'] ?? '';
+                $rating     = $p['rating'] ?? '5.0';
+                $reviews_cnt= $p['reviewsCount'] ?? 0;
+                $is_wc      = ($p['source'] ?? '') === 'woocommerce';
                 ?>
-                <div class="ai-product-card" data-product-id="<?php the_ID(); ?>">
+                <div class="ai-product-card" data-product-id="<?php echo esc_attr($pid); ?>" data-source="<?php echo esc_attr($p['source'] ?? 'ai_product'); ?>">
                     <div class="ai-product-img-wrap">
-                        <a href="<?php echo esc_url(get_permalink()); ?>">
+                        <a href="<?php echo esc_url($permalink); ?>">
                             <?php if (!empty($image_url)): ?>
-                                <img src="<?php echo esc_url($image_url); ?>" alt="<?php the_title_attribute(); ?>">
+                                <img src="<?php echo esc_url($image_url); ?>" alt="<?php echo esc_attr($title); ?>">
                             <?php else: ?>
                                 <div class="ai-product-placeholder">📦</div>
                             <?php endif; ?>
@@ -129,34 +146,33 @@ class YourChatAIPlugin {
                         <span class="ai-product-stock-badge <?php echo $stock ? 'in-stock' : 'out-of-stock'; ?>">
                             <?php echo $stock ? 'In Stock' : 'Out of Stock'; ?>
                         </span>
+                        <?php if ($is_wc): ?>
+                            <span class="ai-wc-badge" title="WooCommerce Product">🛒 WC</span>
+                        <?php endif; ?>
                     </div>
                     <div class="ai-product-content">
-                        <?php 
-                        $rating = get_post_meta(get_the_ID(), '_ai_product_rating', true) ?: '5.0';
-                        $reviews_count = get_post_meta(get_the_ID(), '_ai_product_reviews_count', true) ?: 2;
-                        ?>
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                             <span class="ai-product-category"><?php echo esc_html($category ?: 'Gadget'); ?></span>
-                            <a href="<?php echo esc_url(get_permalink() . '#reviews-section'); ?>" class="card-star-badge" style="text-decoration:none;">
-                                ★ <?php echo esc_html($rating); ?> <span style="opacity:0.6; font-size:10px;">(<?php echo esc_html($reviews_count); ?>)</span>
-                            </a>
+                            <span class="card-star-badge">
+                                ★ <?php echo esc_html($rating); ?> <span style="opacity:0.6; font-size:10px;">(<?php echo esc_html($reviews_cnt); ?>)</span>
+                            </span>
                         </div>
                         <h3 class="ai-product-title">
-                            <a href="<?php echo esc_url(get_permalink()); ?>" style="color:inherit; text-decoration:none;">
-                                <?php the_title(); ?>
+                            <a href="<?php echo esc_url($permalink); ?>" style="color:inherit; text-decoration:none;">
+                                <?php echo esc_html($title); ?>
                             </a>
                         </h3>
-                        <p class="ai-product-desc"><?php echo wp_trim_words(get_the_excerpt() ?: get_the_content(), 15); ?></p>
+                        <p class="ai-product-desc"><?php echo esc_html(wp_trim_words($desc, 15)); ?></p>
                         <?php if (!empty($specs)): ?>
                             <div class="ai-product-specs-chip"><?php echo esc_html(wp_trim_words($specs, 8)); ?></div>
                         <?php endif; ?>
                         <div class="ai-product-footer">
-                            <span class="ai-product-price"><?php echo esc_html($price ?: '$0.00'); ?></span>
+                            <span class="ai-product-price"><?php echo esc_html($price); ?></span>
                             <div class="ai-card-actions">
-                                <button type="button" class="ai-add-cart-btn" onclick="if(window.yourchatAddToCart) { window.yourchatAddToCart({ title: '<?php echo esc_js(get_the_title()); ?>', price: '<?php echo esc_js($price ?: '$0.00'); ?>', image: '<?php echo esc_js($image_url); ?>', category: '<?php echo esc_js($category ?: 'Gear'); ?>' }); }">
+                                <button type="button" class="ai-add-cart-btn" data-product-id="<?php echo esc_attr($pid); ?>" data-source="<?php echo esc_attr($p['source'] ?? 'ai_product'); ?>" onclick="if(window.yourchatHandleAddToCart) { window.yourchatHandleAddToCart({ id: <?php echo esc_js($pid); ?>, title: '<?php echo esc_js($title); ?>', price: '<?php echo esc_js($price); ?>', image: '<?php echo esc_js($image_url); ?>', category: '<?php echo esc_js($category); ?>', source: '<?php echo esc_js($p['source'] ?? 'ai_product'); ?>' }); } else if(window.yourchatAddToCart) { window.yourchatAddToCart({ title: '<?php echo esc_js($title); ?>', price: '<?php echo esc_js($price); ?>', image: '<?php echo esc_js($image_url); ?>', category: '<?php echo esc_js($category); ?>' }); }">
                                     🛒 Add to Bag
                                 </button>
-                                <a href="<?php echo esc_url(get_permalink()); ?>" class="ai-ask-btn" style="text-decoration:none;">
+                                <a href="<?php echo esc_url($permalink); ?>" class="ai-ask-btn" style="text-decoration:none;">
                                     Details
                                 </a>
                             </div>
@@ -166,9 +182,8 @@ class YourChatAIPlugin {
                 <?php
             }
             echo '</div>';
-            wp_reset_postdata();
         } else {
-            echo '<p class="ai-no-products">No products found. Add products in the WordPress Admin under AI Products!</p>';
+            echo '<p class="ai-no-products">No products found. Add products in WooCommerce or under AI Products!</p>';
         }
 
         return ob_get_clean();
@@ -231,6 +246,8 @@ class YourChatAIPlugin {
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_welcome_message');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_theme_color');
         register_setting('ai_chatbot_settings_group', 'ai_chatbot_suggestions');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_product_source');
+        register_setting('ai_chatbot_settings_group', 'ai_chatbot_enable_wc_orders');
     }
 
     public function render_settings_page() {

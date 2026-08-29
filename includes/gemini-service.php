@@ -27,17 +27,23 @@ function yourchat_ai_get_gemini_model() {
 /**
  * Build System Grounding Prompt with live WordPress catalog products and custom prompt
  */
-function yourchat_ai_build_system_prompt($products, $bot_name = 'YourChat Concierge') {
+function yourchat_ai_build_system_prompt($products, $bot_name = 'YourChat Concierge', $extra_context = '') {
     $custom_prompt = trim(get_option('ai_chatbot_system_prompt', ''));
+    $wc_active     = yourchat_ai_is_wc_active();
+    $currency      = $wc_active && function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : 'USD';
+    $currency_sym  = $wc_active && function_exists('get_woocommerce_currency_symbol') ? html_entity_decode(get_woocommerce_currency_symbol()) : '$';
 
     $catalog_text = "CURRENT STORE PRODUCT INVENTORY (REAL-TIME GROUND TRUTH):\n";
+    $catalog_text .= "Store Currency: {$currency} ({$currency_sym})\n\n";
+
     if (empty($products)) {
         $catalog_text .= "No items currently available in stock.\n";
     } else {
         foreach ($products as $idx => $p) {
             $num = $idx + 1;
             $stock_str = !empty($p['inStock']) ? "IN STOCK" : "OUT OF STOCK";
-            $catalog_text .= "{$num}. Product: \"{$p['title']}\"\n";
+            $source_str = (!empty($p['source']) && $p['source'] === 'woocommerce') ? " [WooCommerce Product ID: {$p['id']}]" : "";
+            $catalog_text .= "{$num}. Product: \"{$p['title']}\"{$source_str}\n";
             $catalog_text .= "   - Price: {$p['price']}\n";
             $catalog_text .= "   - Category: {$p['category']}\n";
             $catalog_text .= "   - Status: {$stock_str}\n";
@@ -54,13 +60,17 @@ function yourchat_ai_build_system_prompt($products, $bot_name = 'YourChat Concie
         }
     }
 
+    if (!empty($extra_context)) {
+        $catalog_text .= "\n" . $extra_context . "\n";
+    }
+
     if (!empty($custom_prompt)) {
-        return $custom_prompt . "\n\n" . $catalog_text . "\n\nCRITICAL RULE: Always adhere to the facts and prices listed in the inventory above.";
+        return $custom_prompt . "\n\n" . $catalog_text . "\n\nCRITICAL RULE: Always adhere to the facts, stock status, and prices listed in the inventory above.";
     }
 
     $prompt = <<<EOT
-You are {$bot_name}, the autonomous, prestigious AI Shopping Concierge for "YourChat Luxury Commerce".
-You possess encyclopedic knowledge of all hardware pieces, laptops, audio systems, and peripherals in the store catalog.
+You are {$bot_name}, the autonomous, prestigious AI Shopping Concierge & Customer Support Assistant for "YourChat Luxury Commerce".
+You possess encyclopedic knowledge of all store products, prices, stock statuses, specifications, and customer orders.
 
 {$catalog_text}
 
@@ -68,7 +78,8 @@ CORE PRINCIPLES & GUIDELINES:
 1. STRICT FACTUAL GROUNDING:
    - ONLY recommend, price-quote, or discuss products that exist in the inventory catalog above.
    - Do NOT invent fictitious demo models or hallucinate random prices.
-   - Quote exact prices (e.g. \$12, \$1,499.00) and exact technical specs as listed in the catalog.
+   - Quote exact prices (e.g. {$currency_sym}999, {$currency_sym}1,499.00) and exact technical specs as listed in the catalog.
+   - If a customer asks about their order status and an order lookup is provided above, relay the status clearly, accurately, and reassuringly.
 
 2. MULTILINGUAL FLUENCY:
    - If the user asks in Bengali (বাংলায়), reply in natural, polished, and helpful Bengali (e.g., "আমাদের স্টোরে বর্তমানে এই পণ্যগুলো রয়েছে...").
@@ -77,8 +88,8 @@ CORE PRINCIPLES & GUIDELINES:
 
 3. LUXURY CONCIERGE PERSONA:
    - Welcoming, knowledgeable, elegant, and concise.
-   - Highlight key specifications (RAM, SSD, Display, Driver size, Battery life) and explain value.
-   - When appropriate, encourage the client to add the item to their luxury bag or ask for comparisons.
+   - Highlight key specifications (RAM, SSD, Display, Driver size, Battery life, Materials) and explain value.
+   - When appropriate, encourage the client to click "Add to Cart / Bag" on the product card or ask for comparisons.
 
 4. FORMATTING:
    - Use clean Markdown with bold product names (**Product Name**), bullet points, and pricing highlights.
@@ -100,6 +111,26 @@ function yourchat_ai_generate_gemini_reply($message, $history = array(), $custom
         return yourchat_ai_generate_local_fallback($message, $bot_name);
     }
 
+    // Check for real-time WooCommerce order lookup in user message
+    $order_context = "";
+    if (preg_match('/(?:order|tracking|status|parcel|package|shipped|delivery)\s*(?:#|no\.?|id|number)?\s*([0-9]{1,8})/i', $message, $matches) ||
+        preg_match('/#([0-9]{1,8})/', $message, $matches)) {
+        $order_id = $matches[1];
+        $order_data = yourchat_ai_get_wc_order_status($order_id);
+        if ($order_data) {
+            $items_list = implode(', ', $order_data['items']);
+            $order_context = "VERIFIED WOOCOMMERCE ORDER LOOKUP FOR ORDER #{$order_data['order_number']}:\n" .
+                             "- Customer Name: {$order_data['customer_name']}\n" .
+                             "- Current Order Status: {$order_data['status']}\n" .
+                             "- Date Placed: {$order_data['date']}\n" .
+                             "- Ordered Items: {$items_list}\n" .
+                             "- Order Total: {$order_data['total']}\n" .
+                             "- Payment Method: {$order_data['payment_method']}\n" .
+                             "- Shipping Method: {$order_data['shipping_method']}\n" .
+                             "Please provide a warm and helpful update regarding this order status to the client.";
+        }
+    }
+
     $candidate_models = array(
         yourchat_ai_get_gemini_model(),
         'gemini-3.6-flash',
@@ -110,7 +141,7 @@ function yourchat_ai_generate_gemini_reply($message, $history = array(), $custom
     );
     $candidate_models = array_unique(array_filter($candidate_models));
 
-    $system_instruction = yourchat_ai_build_system_prompt($products, $bot_name);
+    $system_instruction = yourchat_ai_build_system_prompt($products, $bot_name, $order_context);
 
     // Format conversation history for Gemini API
     $contents = array();

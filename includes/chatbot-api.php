@@ -29,45 +29,21 @@ function yourchat_ai_register_rest_routes() {
         'callback'            => 'yourchat_ai_rest_health',
         'permission_callback' => '__return_true'
     ));
+
+    // 4. WooCommerce Order Status lookup endpoint
+    register_rest_route('yourchat-ai/v1', '/order-status', array(
+        'methods'             => array('GET', 'POST'),
+        'callback'            => 'yourchat_ai_rest_order_status',
+        'permission_callback' => '__return_true'
+    ));
 }
 add_action('rest_api_init', 'yourchat_ai_register_rest_routes');
 
 /**
- * REST Callback: Get All Store Products
+ * REST Callback: Get All Store Products (Unified Catalog)
  */
 function yourchat_ai_rest_get_products() {
-    $posts = get_posts(array(
-        'post_type'      => 'ai_product',
-        'posts_per_page' => -1,
-        'post_status'    => 'publish',
-        'orderby'        => 'date',
-        'order'          => 'DESC'
-    ));
-
-    $products = array();
-    foreach ($posts as $post) {
-        $img = get_post_meta($post->ID, '_ai_product_image', true);
-        if (empty($img) && has_post_thumbnail($post->ID)) {
-            $img = get_the_post_thumbnail_url($post->ID, 'large');
-        }
-
-        $products[] = array(
-            'wpId'        => $post->ID,
-            'id'          => $post->ID,
-            'title'       => $post->post_title,
-            'description' => $post->post_content,
-            'price'       => get_post_meta($post->ID, '_ai_product_price', true) ?: '$0.00',
-            'category'    => get_post_meta($post->ID, '_ai_product_category', true) ?: 'General',
-            'specs'       => get_post_meta($post->ID, '_ai_product_specs', true) ?: '',
-            'features'    => get_post_meta($post->ID, '_ai_product_features', true) ?: '',
-            'imageUrl'    => $img ?: '',
-            'image'       => $img ?: '',
-            'inStock'     => get_post_meta($post->ID, '_ai_product_stock', true) !== '0',
-            'rating'      => get_post_meta($post->ID, '_ai_product_rating', true) ?: '5.0',
-            'permalink'   => get_permalink($post->ID)
-        );
-    }
-
+    $products = yourchat_ai_get_unified_catalog();
     return rest_ensure_response($products);
 }
 
@@ -94,22 +70,43 @@ function yourchat_ai_rest_handle_chat($request) {
 }
 
 /**
+ * REST Callback: WooCommerce Order Status Check
+ */
+function yourchat_ai_rest_order_status($request) {
+    $order_id = $request->get_param('order_id');
+    if (empty($order_id)) {
+        return new WP_Error('missing_order_id', 'Order ID is required', array('status' => 400));
+    }
+
+    $status_data = yourchat_ai_get_wc_order_status($order_id);
+    if (!$status_data) {
+        return new WP_Error('order_not_found', 'No order found with that ID or WooCommerce is not active.', array('status' => 404));
+    }
+
+    return rest_ensure_response($status_data);
+}
+
+/**
  * REST Callback: System Health & Diagnostics
  */
 function yourchat_ai_rest_health() {
-    $api_key = yourchat_ai_get_gemini_api_key();
-    $model = yourchat_ai_get_gemini_model();
-    $products = yourchat_ai_rest_get_products()->get_data();
+    $api_key       = yourchat_ai_get_gemini_api_key();
+    $model         = yourchat_ai_get_gemini_model();
+    $products      = yourchat_ai_rest_get_products()->get_data();
+    $wc_active     = yourchat_ai_is_wc_active();
+    $source        = yourchat_ai_get_product_source_setting();
 
     return rest_ensure_response(array(
-        'status'         => 'online',
-        'engine'         => 'Native WordPress PHP AI Core',
-        'hasApiKey'      => !empty($api_key),
-        'geminiModel'    => $model,
-        'productsCount'  => count($products),
-        'serverTime'     => current_time('mysql'),
-        'phpVersion'     => PHP_VERSION,
-        'themeAgnostic'  => true
+        'status'              => 'online',
+        'engine'              => 'Native WordPress PHP AI Core',
+        'hasApiKey'           => !empty($api_key),
+        'geminiModel'         => $model,
+        'productsCount'       => count($products),
+        'productSource'       => $source,
+        'isWooCommerceActive' => $wc_active,
+        'serverTime'          => current_time('mysql'),
+        'phpVersion'          => PHP_VERSION,
+        'themeAgnostic'       => true
     ));
 }
 
@@ -146,6 +143,31 @@ function yourchat_ai_generate_local_fallback($message, $bot_name = 'YourChat Con
                 'conversationId' => 'local-' . time(),
                 'reply'          => "Hello! ⚜️ Welcome to our luxury collection. I am your **" . esc_html($bot_name) . "**.\n\nI can compare technical specifications, quote prices, check inventory, and help you select the ideal hardware. How may I assist you today?",
                 'products'       => array_slice($products, 0, 2),
+                'isSimulated'    => false
+            );
+        }
+    }
+
+    // Order status tracking query
+    if (preg_match('/(?:order|tracking|status|parcel|package|shipped|delivery)\s*(?:#|no\.?|id|number)?\s*([0-9]{1,8})/i', $message, $matches) ||
+        preg_match('/#([0-9]{1,8})/', $message, $matches)) {
+        $order_id = $matches[1];
+        $order_data = yourchat_ai_get_wc_order_status($order_id);
+        if ($order_data) {
+            $items_list = implode(', ', $order_data['items']);
+            $reply = "📦 **Order #{$order_data['order_number']} Status Details**:\n\n" .
+                     "• **Status**: `{$order_data['status']}`\n" .
+                     "• **Date Placed**: {$order_data['date']}\n" .
+                     "• **Items**: {$items_list}\n" .
+                     "• **Total**: {$order_data['total']}\n" .
+                     "• **Payment**: {$order_data['payment_method']}\n" .
+                     "• **Shipping**: {$order_data['shipping_method']}\n\n" .
+                     "If you need further assistance with your shipment, please let us know!";
+            return array(
+                'success'        => true,
+                'conversationId' => 'local-' . time(),
+                'reply'          => $reply,
+                'products'       => array(),
                 'isSimulated'    => false
             );
         }

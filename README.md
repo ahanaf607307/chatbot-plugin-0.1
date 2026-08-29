@@ -9,12 +9,14 @@ Developed by **Ahanaf Mubasshir**.
 ## ✨ Key Highlights
 
 - **⚡ 100% Pure WordPress PHP Core**: Runs natively inside WordPress with `wp_remote_post`. **Zero Node.js, Python, Docker, or external terminal backend required!**
+- **🛒 Deep WooCommerce Integration**: Auto-detects WooCommerce stores, synchronizes live products, regular/sale prices, stock statuses, attributes, and currencies.
+- **🛍️ 1-Click Native AJAX Add to Cart**: Customers can add items to WooCommerce cart directly from chat bubbles with instant mini-cart fragment updates.
+- **📦 AI WooCommerce Order Tracking**: Real-time order status, items list, and delivery lookup directly inside the chat interface.
 - **🧠 Google Gemini 3.6 Flash & 3.7 Flash**: Sub-second latency, high precision, and conversational reasoning.
 - **📦 Real-Time Grounding (RAG)**: Automatically ingests live products, prices, stock statuses, and technical specifications so the AI quotes 100% accurate, non-hallucinated data.
 - **🎨 Theme-Agnostic**: Works out of the box on Astra, Elementor, Divi, GeneratePress, Kadence, and custom themes.
 - **🌐 Multilingual Fluency**: Seamlessly understands and responds in natural Bengali (বাংলা), English, and all other major languages.
 - **📱 100dvh Mobile Native Feel**: Full-screen responsive chat window with touch safe-area support on iOS & Android.
-- **🛒 Direct 1-Click Purchase**: Interactive product cards rendered inside chat with instant `Add to Bag / Cart` actions.
 
 ---
 
